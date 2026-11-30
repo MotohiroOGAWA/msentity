@@ -1,29 +1,78 @@
-# msentity (Python)
+# msentity
 
-Python binding of the msentity C++ library. Guide: [docs/bindings.md](../../docs/bindings.md).
+![Logo](https://raw.githubusercontent.com/MotohiroOGAWA/msentity/main/media/icon.png)
+
+[![PyPI](https://img.shields.io/pypi/v/msentity)](https://pypi.org/project/msentity/)
+[![Python](https://img.shields.io/pypi/pyversions/msentity)](https://pypi.org/project/msentity/)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/MotohiroOGAWA/msentity/blob/main/LICENSE)
+
+A Python library for managing, processing, and exchanging mass spectrometry datasets, powered by a native C++ library.
+
+## Features
+
+- Unified data model for mass spectra, peaks, and metadata.
+- Reading and writing MSDS, MSP, MGF, TSV, and CSV files.
+- Efficient peak storage and dataset views.
+- Integration with NumPy, Apache Arrow, and pandas.
+- Cross-language compatibility with C++, C, Java, and C#.
+
+## Installation
+
+```bash
+pip install msentity
+```
+
+To enable Apache Arrow and pandas integration:
+
+```bash
+pip install "msentity[arrow]"
+```
+
+## Quick start
 
 ```python
 import msentity as ms
 
+# Load a spectral dataset
 ds = ms.load("example.msp")
-ds["Name"]          # ['MassSpecID0000001', 'MassSpecID0000002']
-ds[0].mz            # array([ 91.0542, 125.0233, 185.0961, 246.1125])
+
+# Access metadata
+names = ds["Name"]
+
+# Access spectrum peaks
+mz = ds[0].mz
+
+# Save the dataset
 ds.save("example.msds")
 ```
 
-| | |
+## Supported file formats
+
+| Format | Extension |
 |---|---|
-| Requires | Python ≥ 3.10, NumPy; pyarrow + pandas for `to_arrow()` / `to_pandas()` |
-| Native library | `MSENTITY_C_LIBRARY`, else `msentity/lib/`, else `<repo>/build/` |
-| Files | `msentity/__init__.py` (API), `msentity/_native.py` (ctypes declarations) |
+| Mass Spectrometry Dataset | `.msds` |
+| MSP | `.msp` |
+| Mascot Generic Format | `.mgf` |
+| Tab-separated values | `.tsv` |
+| Comma-separated values | `.csv` |
 
-Development:
+## Requirements
 
-```console
-cmake --build ../../build                     # builds libmsentity_c
-python -m unittest discover -s tests -v       # from bindings/python
-pip install -e .                              # optional
-```
+- Python 3.10 or later
+- NumPy
+- Linux x86-64 or Windows x86-64 for prebuilt wheels
 
-A distributable wheel copies `libmsentity_c` and its dependencies into
-`msentity/lib/` before `python -m build`.
+## Related projects
+
+- [msentity-similarity](https://github.com/MotohiroOGAWA/msentity-similarity): Mass spectrum similarity calculation and spectral library search.
+
+## Documentation
+
+- [GitHub repository](https://github.com/MotohiroOGAWA/msentity)
+- [Installation guide](https://github.com/MotohiroOGAWA/msentity/blob/main/docs/install.md)
+- [Python API](https://github.com/MotohiroOGAWA/msentity/blob/main/docs/bindings.md)
+- [MSDS file format](https://github.com/MotohiroOGAWA/msentity/blob/main/docs/format/msds.md)
+
+## License
+
+MIT License.

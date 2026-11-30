@@ -5,10 +5,25 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "msentity"
 version = "1.2.3"
-description = "Python binding of the msentity C++ library (MSDS, MSP, MGF, TSV, CSV)"
+description = "A library for mass spectrometry data management and file format conversion"
+readme = {file = "README.md", content-type = "text/markdown"}
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["numpy"]
+keywords = [
+    "mass spectrometry",
+    "mass spectrum",
+    "MS/MS",
+    "MSDS",
+    "MSP",
+    "MGF"
+]
+
+[project.urls]
+Homepage = "https://github.com/MotohiroOGAWA/msentity"
+Documentation = "https://github.com/MotohiroOGAWA/msentity/tree/main/docs"
+Repository = "https://github.com/MotohiroOGAWA/msentity"
+Issues = "https://github.com/MotohiroOGAWA/msentity/issues"
 
 [project.optional-dependencies]
 arrow = ["pyarrow>=14", "pandas"]
@@ -17,5 +32,4 @@ arrow = ["pyarrow>=14", "pandas"]
 packages = ["msentity"]
 
 [tool.setuptools.package-data]
-# A wheel bundles the C library here (see README.md).
 msentity = ["lib/*"]
