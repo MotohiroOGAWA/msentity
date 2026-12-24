@@ -39,6 +39,8 @@ struct FilterCondition {
   double tolerance = 0.0;
   bool tolerance_ppm = false;
   double minimum_relative_intensity = 0.0;
+  // NeutralLoss: column of the precursor m/z; "" detects it (PrecursorMZ,
+  // precursor_mz, PEPMASS, ParentMZ; case-insensitive).
   std::string precursor_column = "PrecursorMZ";
   std::vector<bool> mask;
   std::vector<int64_t> row_ids;
@@ -54,10 +56,18 @@ struct FilterGroup {
 
 class FilterEvaluator {
  public:
-  // Every leaf is evaluated against the same input view. Groups only combine
-  // masks; they never repeatedly materialize filtered datasets.
-  static std::vector<bool> evaluate(const MSDataset& dataset, const FilterGroup& group);
-  static MSDataset filter(const MSDataset& dataset, const FilterGroup& group);
+  // Children are evaluated in order, on the rows still undecided only: an AND
+  // group passes on the rows that matched so far, an OR group those that did
+  // not. Put cheap or selective conditions first. Unknown columns and invalid
+  // parameters throw whichever rows are left.
+  //
+  // Rows whose value is needed as a number but is missing or not numeric never
+  // match (numeric comparisons, the precursor m/z of NeutralLoss). `warnings`,
+  // when given, receives one message per condition that skipped such rows.
+  static std::vector<bool> evaluate(const MSDataset& dataset, const FilterGroup& group,
+                                    std::vector<std::string>* warnings = nullptr);
+  static MSDataset filter(const MSDataset& dataset, const FilterGroup& group,
+                          std::vector<std::string>* warnings = nullptr);
 };
 
 }  // namespace msentity

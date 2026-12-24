@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 #include "test_helpers.hpp"
 
 namespace msentity {
@@ -97,6 +99,71 @@ TEST(MSDataset, RecursiveFilterGroupsUseOriginalRows) {
   EXPECT_EQ(dataset.filter(FilterGroup{FilterLogic::Or, {}}).size(), 0);
   EXPECT_THROW(dataset.filter(FilterGroup{FilterLogic::And, {
       FilterCondition{.op = FilterOperator::TextEquals, .column = "missing", .value = std::string("x")}}}), KeyError);
+}
+
+TEST(MSDataset, FilterGroupsEvaluateOnlyUndecidedRows) {
+  MSDataset dataset = sample_dataset();
+  dataset.set_column("n", std::vector<Value>{1.0, std::string("x"), std::string("3")});
+  // The warnings tell how many rows each numeric condition was evaluated on.
+  FilterCondition numeric{.op = FilterOperator::Greater, .column = "n", .value = 0.0};
+  FilterCondition first{.op = FilterOperator::TextEquals, .column = "name", .value = std::string("spec1")};
+  FilterCondition not_first{.op = FilterOperator::TextNotEquals, .column = "name", .value = std::string("spec1")};
+  auto run = [&](const FilterGroup& group) {
+    std::vector<std::string> warnings;
+    auto result = names(FilterEvaluator::filter(dataset, group, &warnings));
+    return std::pair(result, warnings);
+  };
+  using Names = std::vector<std::string>;
+  const std::string of3 = "numeric filter on n: skipped 1 of 3 evaluated rows (missing or not a number)";
+  const std::string of2 = "numeric filter on n: skipped 1 of 2 evaluated rows (missing or not a number)";
+  EXPECT_EQ(run({FilterLogic::And, {numeric, not_first}}), std::pair(Names{"spec3"}, Names{of3}));
+  EXPECT_EQ(run({FilterLogic::And, {not_first, numeric}}), std::pair(Names{"spec3"}, Names{of2}));
+  EXPECT_EQ(run({FilterLogic::And, {first, numeric}}), std::pair(Names{"spec1"}, Names{}));
+  EXPECT_EQ(run({FilterLogic::Or, {first, numeric}}), std::pair(Names{"spec1", "spec3"}, Names{of2}));
+  EXPECT_EQ(run({FilterLogic::Or, {not_first, numeric}}), std::pair(Names{"spec1", "spec2", "spec3"}, Names{}));
+  // A nested group starts from the rows its parent left undecided.
+  FilterGroup nested{FilterLogic::Or, {numeric}};
+  EXPECT_EQ(run({FilterLogic::And, {not_first, nested}}), std::pair(Names{"spec3"}, Names{of2}));
+  EXPECT_EQ(run({FilterLogic::Or, {first, nested}}), std::pair(Names{"spec1", "spec3"}, Names{of2}));
+  // Works on views, whose positions differ from storage rows.
+  EXPECT_EQ(names(dataset.select({2, 0}).filter(FilterGroup{FilterLogic::And, {numeric, not_first}})), Names{"spec3"});
+
+  // Errors do not depend on which rows are left.
+  FilterCondition unknown{.op = FilterOperator::TextEquals, .column = "missing", .value = std::string("x")};
+  FilterCondition none{.op = FilterOperator::RowIds};
+  EXPECT_THROW(run({FilterLogic::And, {none, unknown}}), KeyError);
+  EXPECT_THROW(run({FilterLogic::Or, {not_first, first, unknown}}), KeyError);
+}
+
+TEST(MSDataset, NeutralLossSkipsRowsWithoutPrecursor) {
+  MSDataset dataset = sample_dataset();
+  std::vector<Value> precursors;
+  for (int64_t i = 0; i < 3; ++i) precursors.push_back(dataset.peaks().spectrum(i).mz(0) + 18.0);
+  auto run = [&](const std::string& column, std::vector<std::string>* warnings = nullptr) {
+    FilterCondition loss{.op = FilterOperator::NeutralLoss, .mz = 18.0, .tolerance = 0.001};
+    loss.precursor_column = column;
+    return names(FilterEvaluator::filter(dataset, {FilterLogic::And, {loss}}, warnings));
+  };
+  using Names = std::vector<std::string>;
+  dataset.set_column("mine", precursors);
+  EXPECT_EQ(run("mine"), (Names{"spec1", "spec2", "spec3"}));
+
+  for (const Value& bad : {Value(), Value(std::string("")), Value(std::string("n/a")), Value(std::nan("")), Value(0.0)}) {
+    dataset.set_column("mine", std::vector<Value>{precursors[0], bad, precursors[2]});
+    Names warnings;
+    EXPECT_EQ(run("mine", &warnings), (Names{"spec1", "spec3"}));
+    EXPECT_EQ(warnings, Names{"neutral loss filter: skipped 1 of 3 evaluated rows (no positive numeric precursor m/z in mine)"});
+  }
+  // The first number of the text counts, and "" detects the column.
+  std::vector<Value> text;
+  for (const auto& mz : precursors) text.push_back(std::to_string(std::get<double>(mz)) + " 1200");
+  MSDataset detected = dataset.copy();
+  detected.set_columns({"name"});
+  dataset = detected.copy();
+  EXPECT_THROW(run(""), KeyError);
+  EXPECT_THROW(run("mine"), KeyError);
+  dataset.set_column("pepmass", text);
+  EXPECT_EQ(run(""), (Names{"spec1", "spec2", "spec3"}));
 }
 
 TEST(MSDataset, SetColumn) {
