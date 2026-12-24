@@ -301,12 +301,22 @@ to_display_string(Value());         // ""   (missing)
 ### Recursive filters
 
 `MSDataset::filter(mask)` remains unchanged. `FilterGroup` recursively combines
-conditions with `FilterLogic::And` or `FilterLogic::Or`; every leaf is evaluated
-against the same input view and only masks are combined. Conditions support
+conditions with `FilterLogic::And` or `FilterLogic::Or`. The children of a group
+are evaluated in order, each only on the rows that are still undecided: in an
+AND group the rows that matched every earlier child, in an OR group the rows
+that matched none. Cheap or selective conditions are best put first. Conditions support
 text/numeric comparisons, missing values, spectrum peaks, neutral losses, and
 externally evaluated masks or storage row IDs (for example SMARTS results).
 Empty AND matches all rows and empty OR matches none. Invalid operators,
 unknown columns, and invalid peak parameters throw.
+
+Rows whose value is needed as a number but is missing or not numeric do not
+match: numeric comparisons, and neutral losses, which need a positive precursor
+m/z in `precursor_column` (default `PrecursorMZ`; `""` detects PrecursorMZ,
+precursor_mz, PEPMASS, or ParentMZ; the first number of a text such as
+`500.25 1200` counts). `FilterEvaluator::evaluate` and `FilterEvaluator::filter`
+take an optional `std::vector<std::string>*` that receives a message for every
+condition that skipped such rows.
 
 The C API exposes `msentity_filter_group(dataset, json, out)`. Its JSON shape is
 `{"logic":"and"|"or","children":[condition-or-group,...]}`; a top-level array
