@@ -156,5 +156,5 @@ public class DatasetTests
     }
 
     [Fact]
-    public void ReportsVersion() => Assert.Equal("1.2.3", Dataset.Version);
+    public void ReportsVersion() => Assert.Equal("1.2.4", Dataset.Version);
 }

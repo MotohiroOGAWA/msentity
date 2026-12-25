@@ -154,6 +154,6 @@ class DatasetTest {
 
   @Test
   void reportsVersion() {
-    assertEquals("1.2.3", Dataset.version());
+    assertEquals("1.2.4", Dataset.version());
   }
 }
